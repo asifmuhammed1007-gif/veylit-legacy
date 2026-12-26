@@ -139,7 +139,7 @@ private struct DesktopsChoice: View {
             ChoiceRow(symbol: "square.grid.2x2.fill", title: on ? "Desktops is on" : "Desktops is off",
                       detail: on ? "Veylit notices when you drag, so it can catch the window." : "Veylit isn't listening for anything. Turn it on if you want it.") {
                 Toggle("Desktops", isOn: $on).labelsHidden().toggleStyle(.switch)
-                    .onChange(of: on) { _, now in
+                    .onChange(of: on) { now in
                         if !now, IslandModel.shared.tab == .spaces { IslandModel.shared.tab = .media }
                         WindowDrag.shared.sync()
                     }
@@ -155,7 +155,7 @@ private struct StartChoices: View {
         VStack(spacing: 8) {
             ChoiceRow(symbol: "power", title: "Start with my Mac", detail: "So the notch is never just a notch.") {
                 Toggle("Start with my Mac", isOn: $login).labelsHidden().toggleStyle(.switch)
-                    .onChange(of: login) { _, now in
+                    .onChange(of: login) { now in
                         guard now != P.launchAtLogin else { return }
                         AppDelegate.shared?.syncLaunchAtLogin(now)
                         login = P.launchAtLogin
@@ -163,7 +163,7 @@ private struct StartChoices: View {
             }
             ChoiceRow(symbol: "touchid", title: "Lock my copies", detail: "Touch ID or your password before clipboard history opens.") {
                 Toggle("Lock my copies", isOn: $lock).labelsHidden().toggleStyle(.switch)
-                    .onChange(of: lock) { _, now in
+                    .onChange(of: lock) { now in
                         guard now != Unlock.Place.clips.on else { return }
                         Unlock.shared.set(.clips, on: now) { _ in lock = Unlock.Place.clips.on }
                     }
@@ -219,7 +219,8 @@ private struct Everything: View {
         .task(id: playing) {
             guard !Motion.reduceMotion else { return }
             let once = playing.length
-            do { try await Task.sleep(for: .seconds(chosen ? once * 2 : once)) } catch { return }
+            let s = chosen ? once * 2 : once
+            do { try await Task.sleep(nanoseconds: UInt64(max(0, s * 1_000_000_000))) } catch { return }
             if !Task.isCancelled {
                 chosen = false
                 let all = TourScene.everything, i = all.firstIndex(of: playing) ?? 0

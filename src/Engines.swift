@@ -438,12 +438,12 @@ final class CalendarEngine {
     func refresh() {
         let model = CalendarModel.shared
         guard P.showCalendar else { clear(); model.status = "Up Next is turned off."; return }
-        switch EKEventStore.authorizationStatus(for: .event) {
-        case .fullAccess, .authorized:
+        let status = EKEventStore.authorizationStatus(for: .event)
+        if status == .authorized || status.rawValue == 3 {
             model.connected = true; model.denied = false; load()
-        case .notDetermined:
+        } else if status == .notDetermined {
             clear(); model.connected = false; model.status = "Calendar isn't connected yet."
-        default:
+        } else {
             clear(); model.connected = false; model.denied = true; model.status = "Calendar access is off in System Settings."
         }
     }
@@ -458,7 +458,7 @@ final class CalendarEngine {
         guard !requesting else { return }
         requesting = true
         CalendarModel.shared.status = "Waiting for permission…"
-        store.requestFullAccessToEvents { granted, _ in
+        store.requestAccess(to: .event) { granted, _ in
             Task { @MainActor in
                 CalendarEngine.shared.requesting = false
                 if !granted { CalendarModel.shared.denied = true }

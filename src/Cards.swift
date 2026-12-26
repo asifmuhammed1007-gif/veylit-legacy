@@ -28,8 +28,12 @@ struct Well<Content: View>: View {
 // MARK: - Now Playing
 
 struct MediaCard: View {
+    @ObservedObject private var media = MediaModel.shared
+    @ObservedObject private var secondPlayer = SecondPlayer.shared
+    @ObservedObject private var island = IslandModel.shared
+
     var body: some View {
-        let media = MediaModel.shared, compact = IslandModel.shared.compact
+        let compact = island.compact
         if !media.active {
             EmptyCard(symbol: "music.note", title: media.error ?? "Nothing playing",
                       detail: "Play something in Music, Spotify, Podcasts or your browser.",
@@ -129,10 +133,12 @@ private struct TransportRow: View {
 
 private struct ScrubberRow: View {
     @State private var scrubbing: Double?
+    @ObservedObject private var media = MediaModel.shared
+    @ObservedObject private var ticker = Ticker.shared
+
     var body: some View {
-        let media = MediaModel.shared
         if media.duration > 0 {
-            let elapsed = scrubbing ?? media.elapsed(at: Ticker.shared.now)
+            let elapsed = scrubbing ?? media.elapsed(at: ticker.now)
             HStack(spacing: 10) {
                 Text(clock(elapsed)).frame(width: 38, alignment: .leading)
                 CapsuleSlider(value: elapsed / max(1, media.duration), tint: .white, label: "Playback position",
@@ -229,8 +235,9 @@ enum TodayLayout {
 }
 
 struct TodayCard: View {
+    @ObservedObject private var live = LiveCenter.shared
+
     var body: some View {
-        let live = LiveCenter.shared
         VStack(spacing: Space.s) {
             ForEach(live.activities.prefix(2)) { a in
                 Well(vertical: 6) { ActivityRow(activity: a) }.frame(height: 60)
@@ -255,8 +262,9 @@ struct TodayCard: View {
 }
 
 private struct MeetingRow: View {
+    @ObservedObject private var cal = CalendarModel.shared
+
     var body: some View {
-        let cal = CalendarModel.shared
         if let title = cal.title, let start = cal.start {
             TimelineView(.periodic(from: .now, by: 30)) { ctx in
                 let live = start <= ctx.date

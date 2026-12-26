@@ -8,9 +8,9 @@ import SwiftUI
 struct ClipboardTray: View {
     static let size = CGSize(width: 780, height: 500)
     @FocusState private var searchFocused: Bool
+    @ObservedObject private var model = ClipboardModel.shared
 
     var body: some View {
-        let model = ClipboardModel.shared
         let items = model.filtered
         let chosen = items.indices.contains(model.selection) ? items[model.selection] : nil
         VStack(spacing: 0) {
@@ -38,7 +38,7 @@ struct ClipboardTray: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
         .foregroundStyle(Ink.primary)
-        .onChange(of: model.visible) { _, v in if v { searchFocused = true } }
+        .onChange(of: model.visible) { v in if v { searchFocused = true } }
         .onAppear { searchFocused = true }
     }
 
@@ -98,7 +98,7 @@ struct ClipboardTray: View {
                 }
                 .padding(Space.s)
             }
-            .onChange(of: model.selection) { _, i in
+            .onChange(of: model.selection) { i in
                 // What the pointer chose is already in view, and moving it would pull it away.
                 if model.pointed == i { return }
                 if items.indices.contains(i) { withAnimation(Motion.pick(Motion.smooth)) { proxy.scrollTo(items[i].id) } }
@@ -182,8 +182,8 @@ private struct ClipMenu: View {
 
 private struct FilterBar: View {
     @Namespace private var ns
+    @ObservedObject private var model = ClipboardModel.shared
     var body: some View {
-        let model = ClipboardModel.shared
         HStack(spacing: Space.xs) {
             ForEach(ClipFilter.allCases) { f in
                 let on = model.filter == f
@@ -245,7 +245,7 @@ struct ClipRow: View {
             hover = inside
             rest?.cancel()
             // A short rest, so crossing the list on the way to the preview doesn't change it.
-            if inside { rest = Task { try? await Task.sleep(for: .milliseconds(90)); if !Task.isCancelled { ClipboardModel.shared.hover(index) } } }
+            if inside { rest = Task { try? await Task.sleep(nanoseconds: 90_000_000); if !Task.isCancelled { ClipboardModel.shared.hover(index) } } }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(item.title), \(item.text.prefix(200))\(item.pinned ? ", pinned" : "")")

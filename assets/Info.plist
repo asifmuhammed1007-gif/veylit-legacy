@@ -5,17 +5,17 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Veylit</string>
+	<string>Veylit Legacy</string>
 	<key>CFBundleExecutable</key>
 	<string>Veylit</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>app.veylit.mac</string>
+	<string>app.veylit.legacy</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Veylit</string>
+	<string>Veylit Legacy</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -36,7 +36,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>14.0</string>
+	<string>12.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>MDItemKeywords</key>
@@ -49,6 +49,8 @@
 	<array>
 		<string>_FC9F5ED42C8A._tcp</string>
 	</array>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Veylit shows your next meeting in the island, with a one-click Join button.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Veylit shows your next meeting in the island, with a one-click Join button.</string>
 	<key>NSHighResolutionCapable</key>

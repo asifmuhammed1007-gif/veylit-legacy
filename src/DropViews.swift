@@ -26,8 +26,9 @@ extension DropModel {
 // MARK: - Card
 
 struct DropCard: View {
+    @ObservedObject private var m = DropModel.shared
+
     var body: some View {
-        let m = DropModel.shared
         VStack(spacing: Space.s) {
             if let trouble = m.guide {
                 DropGuide(trouble: trouble).transition(.materialize)
@@ -243,7 +244,7 @@ private struct LinkTile: View {
 // MARK: - Transfers
 
 private struct TransferRow: View {
-    let t: DropTransfer
+    @ObservedObject var t: DropTransfer
     var body: some View {
         HStack(spacing: Space.m) {
             ZStack(alignment: .bottomTrailing) {
@@ -287,13 +288,30 @@ private struct TransferRow: View {
                 if t.phase == .sending || t.progress > 0 {
                     Capsule().fill(Ink.drop).frame(width: max(4, g.size.width * t.progress))
                 } else {
-                    Capsule().fill(Ink.drop.opacity(0.5)).frame(width: g.size.width * 0.25).phaseAnimator([0, 1]) { v, p in v.offset(x: p * g.size.width * 0.75) } animation: { _ in .easeInOut(duration: 1.1) }
+                    IndeterminateBar(width: g.size.width)
                 }
             }
         }
         .frame(height: 3)
         .animation(.linear(duration: 0.1), value: t.progress)
     }
+
+private struct IndeterminateBar: View {
+    var width: CGFloat
+    @State private var animating = false
+
+    var body: some View {
+        Capsule()
+            .fill(Ink.drop.opacity(0.5))
+            .frame(width: width * 0.25)
+            .offset(x: animating ? width * 0.75 : 0)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+                    animating = true
+                }
+            }
+    }
+}
 
     private var detail: String {
         let name = t.device.name

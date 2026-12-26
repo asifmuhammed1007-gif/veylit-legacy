@@ -621,7 +621,7 @@ struct LiquidLevel: View {
             }
         }
         .onAppear { withAnimation(LivingLight.gentle ? .easeOut(duration: 0.2) : .spring(response: 0.7, dampingFraction: 0.62)) { shown = level } }
-        .onChange(of: level) { _, new in withAnimation(Motion.pick(Motion.morph)) { shown = new } }
+        .onChange(of: level) { new in withAnimation(Motion.pick(Motion.morph)) { shown = new } }
         .accessibilityHidden(true)
     }
 }

@@ -3,7 +3,7 @@
 
 import AppKit
 import SwiftUI
-import Observation
+import Combine
 
 // MARK: - Preferences
 
@@ -132,34 +132,34 @@ enum Space {
     static let cardTop: CGFloat = 10    // gap between the tab bar and the card
 }
 
-@MainActor @Observable
-final class IslandModel {
+@MainActor
+final class IslandModel: ObservableObject {
     static let shared = IslandModel()
 
-    var mode: IslandMode = .compact
-    var pinned = false
-    var tab: IslandTab = .media
-    var hovering = false
-    var geometry = IslandGeometry()
-    var style: IslandStyle = P.style
+    @Published var mode: IslandMode = .compact
+    @Published var pinned = false
+    @Published var tab: IslandTab = .media
+    @Published var hovering = false
+    @Published var geometry = IslandGeometry()
+    @Published var style: IslandStyle = P.style
     /// The smaller size, for people who find the open island a lot.
-    var compact = P.compactIsland
+    @Published var compact = P.compactIsland
     /// Space either side of what's in the open island.
     var cardInset: CGFloat { compact ? 14 : 20 }
     /// The Spaces tab makes the tab bar one icon longer.
     private var expandedWidth: CGFloat { (compact ? 432 : 500) + (P.spaces ? 28 : 0) }
-    var hud: HUDKind?
-    var hudValue: Double = 0
-    var hudCharging = false
-    var peek: PeekKind?
-    var dropTargeted = false
-    var dragZone: DragZone = .drop
-    var nudge: CGFloat = 0           // horizontal swipe feedback
-    var tabForward = true
-    @ObservationIgnored var userChoseTab = false
+    @Published var hud: HUDKind?
+    @Published var hudValue: Double = 0
+    @Published var hudCharging = false
+    @Published var peek: PeekKind?
+    @Published var dropTargeted = false
+    @Published var dragZone: DragZone = .drop
+    @Published var nudge: CGFloat = 0           // horizontal swipe feedback
+    @Published var tabForward = true
+    var userChoseTab = false
 
-    @ObservationIgnored private var hudWork: DispatchWorkItem?
-    @ObservationIgnored private var peekWork: DispatchWorkItem?
+    private var hudWork: DispatchWorkItem?
+    private var peekWork: DispatchWorkItem?
 
     var flare: CGFloat { style == .floating ? 0 : 7 }
 
@@ -304,31 +304,31 @@ final class IslandModel {
 
 // MARK: - Media
 
-@MainActor @Observable
-final class MediaModel {
+@MainActor
+final class MediaModel: ObservableObject {
     static let shared = MediaModel()
 
-    var active = false
-    var playing = false
-    var title = ""
-    var artist = ""
-    var album = ""
-    var bundleID = ""
-    var appName = "Media"
-    var appIcon: NSImage?
-    var artwork: NSImage?
+    @Published var active = false
+    @Published var playing = false
+    @Published var title = ""
+    @Published var artist = ""
+    @Published var album = ""
+    @Published var bundleID = ""
+    @Published var appName = "Media"
+    @Published var appIcon: NSImage?
+    @Published var artwork: NSImage?
     /// Browsers often send their own logo when a page has no picture.
-    var artworkIsIcon = false
-    var accent = Color.white
-    var accentNS = NSColor.white
-    var duration: Double = 0
-    var elapsedBase: Double = 0
-    var stamp = Date()
-    var rate: Double = 0
-    var canSkip = true
-    var supportsSkip15 = false
-    var error: String?
-    var trackKey = ""
+    @Published var artworkIsIcon = false
+    @Published var accent = Color.white
+    @Published var accentNS = NSColor.white
+    @Published var duration: Double = 0
+    @Published var elapsedBase: Double = 0
+    @Published var stamp = Date()
+    @Published var rate: Double = 0
+    @Published var canSkip = true
+    @Published var supportsSkip15 = false
+    @Published var error: String?
+    @Published var trackKey = ""
 
     func elapsed(at date: Date = Date()) -> Double {
         let delta = rate > 0 ? date.timeIntervalSince(stamp) * rate : 0
@@ -353,22 +353,22 @@ final class MediaModel {
 
 // MARK: - System
 
-@MainActor @Observable
-final class SystemModel {
+@MainActor
+final class SystemModel: ObservableObject {
     static let shared = SystemModel()
-    var volume: Float = 0.5
-    var muted = false
-    var volumeSupported = true
-    var muteSupported = false
-    var deviceName = ""
-    var deviceID: UInt32 = 0
-    var outputs: [AudioOutput] = []
-    var audioError: String?
-    var brightness: Float = 0.8
-    var hasBattery = false
-    var batteryLevel = 100
-    var charging = false
-    var plugged = false
+    @Published var volume: Float = 0.5
+    @Published var muted = false
+    @Published var volumeSupported = true
+    @Published var muteSupported = false
+    @Published var deviceName = ""
+    @Published var deviceID: UInt32 = 0
+    @Published var outputs: [AudioOutput] = []
+    @Published var audioError: String?
+    @Published var brightness: Float = 0.8
+    @Published var hasBattery = false
+    @Published var batteryLevel = 100
+    @Published var charging = false
+    @Published var plugged = false
 
     var batterySymbol: String {
         if plugged && charging { return "battery.100percent.bolt" }
@@ -384,22 +384,22 @@ final class SystemModel {
 
 // MARK: - Calendar
 
-@MainActor @Observable
-final class CalendarModel {
+@MainActor
+final class CalendarModel: ObservableObject {
     static let shared = CalendarModel()
-    var title: String?
-    var start: Date?
-    var end: Date?
-    var id: String?
-    var location: String?
-    var joinURL: URL?
-    var color = Color.accentColor
-    var calendarName = ""
-    var connected = false
-    var denied = false
-    var status = "Connect Calendar to see what's next."
+    @Published var title: String?
+    @Published var start: Date?
+    @Published var end: Date?
+    @Published var id: String?
+    @Published var location: String?
+    @Published var joinURL: URL?
+    @Published var color = Color.accentColor
+    @Published var calendarName = ""
+    @Published var connected = false
+    @Published var denied = false
+    @Published var status = "Connect Calendar to see what's next."
     /// Minutes until the next meeting, once it's within half an hour. 0 means it's starting.
-    private(set) var minutesAway: Int?
+    @Published private(set) var minutesAway: Int?
 
     static func minutesAway(_ start: Date?, now: Date = Date()) -> Int? {
         guard let s = start?.timeIntervalSince(now), s > -120, s <= 1800 else { return nil }

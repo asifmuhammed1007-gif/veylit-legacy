@@ -1,0 +1,8 @@
+{
+  "name": "Veylit",
+  "description": "Veylit Legacy: native macOS Monterey (12.0+) and Intel (x86_64) compatible Dynamic Island for Mac: music, meetings, clipboard history, floating notes, and Drop.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

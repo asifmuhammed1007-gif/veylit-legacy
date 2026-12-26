@@ -7,7 +7,7 @@
 // Pictures of the desktops do need it. They're optional: see SpacePictures.swift.
 
 import AppKit
-import Observation
+import Combine
 import SwiftUI
 
 extension P { static var spaces: Bool { bool("spacesTab", false) } }
@@ -71,8 +71,8 @@ private struct SkyLight: @unchecked Sendable {
 
 // MARK: - Model
 
-@MainActor @Observable
-final class SpacesModel {
+@MainActor
+final class SpacesModel: ObservableObject {
     static let shared = SpacesModel()
 
     struct App: Identifiable { let id: pid_t, name: String, icon: NSImage? }
@@ -81,20 +81,20 @@ final class SpacesModel {
     /// A window drawn in the little desktop, placed by fractions of the screen.
     struct Outline: Identifiable, Equatable { let id: Int, pid: pid_t, frame: CGRect }
 
-    private(set) var desktops: [Desktop] = []
-    private(set) var apps: [Int: [App]] = [:]
-    private(set) var outlines: [Int: [Outline]] = [:]
-    private(set) var pictures: [Int: NSImage] = [:]
+    @Published private(set) var desktops: [Desktop] = []
+    @Published private(set) var apps: [Int: [App]] = [:]
+    @Published private(set) var outlines: [Int: [Outline]] = [:]
+    @Published private(set) var pictures: [Int: NSImage] = [:]
     /// Width over height of the display, so the little desktops have the right shape.
-    private(set) var aspect: CGFloat = 1.6
-    private(set) var notice: Notice?
+    @Published private(set) var aspect: CGFloat = 1.6
+    @Published private(set) var notice: Notice?
     /// The desktop a dragged window is being held over.
-    var target: Int?
-    @ObservationIgnored private var found: [Int: [SpaceWindow]] = [:]
+    @Published var target: Int?
+    private var found: [Int: [SpaceWindow]] = [:]
     /// Windows that were minimised or invisible when their desktop was showing. From anywhere else they look
     /// like any other window, so they're remembered and left out.
-    @ObservationIgnored private var unseen: Set<Int> = []
-    @ObservationIgnored private var scanning = false
+    private var unseen: Set<Int> = []
+    private var scanning = false
 
     static let tile: CGFloat = 84
     static let noticeHeight: CGFloat = 36
@@ -178,7 +178,7 @@ final class SpacesModel {
     func arrived() {
         guard P.spaces else { return }
         Task {
-            try? await Task.sleep(for: .seconds(0.9))
+            try? await Task.sleep(nanoseconds: 900_000_000)
             refresh()
             if P.spacesPictures, SpacePictures.allowed { look() }
         }
@@ -198,7 +198,7 @@ final class SpacesModel {
         }
         // The island closes itself when the desktop changes. If it's the same a second later, say why.
         Task {
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
             refresh()
             let after = desktops.first { $0.current }?.id
             show(after == before ? .stuck : nil)
@@ -246,8 +246,9 @@ final class SpacesModel {
 // MARK: - Card
 
 struct SpacesCard: View {
+    @ObservedObject private var m = SpacesModel.shared
+
     var body: some View {
-        let m = SpacesModel.shared
         Group {
             if m.desktops.isEmpty {
                 EmptyCard(symbol: "square.grid.2x2", title: "No desktops to show", detail: "This macOS version doesn't share them with Veylit.")
@@ -264,7 +265,7 @@ struct SpacesCard: View {
             m.look()
             while !Task.isCancelled {
                 m.refresh()
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
     }

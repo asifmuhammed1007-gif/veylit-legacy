@@ -23,7 +23,7 @@ for t in ActivitiesTests DropTests StatsTests LightTests RecentTests NotesTests 
   mkdir -p "$TEST_DIR/$t"
   cp "tests/$t.swift" "$TEST_DIR/$t/main.swift"
   echo "==> $t"
-  swiftc -O -swift-version 5 -module-name Veylit -target "$(uname -m)-apple-macosx14.0" \
+  swiftc -O -swift-version 5 -module-name Veylit -target "$(uname -m)-apple-macosx12.0" \
     $SOURCES "$TEST_DIR/$t/main.swift" -o "$TEST_DIR/$t/run" 2>&1 | grep -E "error" || true
   "$TEST_DIR/$t/run"
 done

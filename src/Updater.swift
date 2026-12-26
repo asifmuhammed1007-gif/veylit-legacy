@@ -13,10 +13,10 @@
 
 import AppKit
 import CryptoKit
-import Observation
+import Combine
 
-@MainActor @Observable
-final class Updater {
+@MainActor
+final class Updater: ObservableObject {
     static let shared = Updater()
 
     /// Public half of the update signing key. The private half never leaves
@@ -28,12 +28,12 @@ final class Updater {
         case idle, checking, upToDate, available(String), downloading(Double), ready(String), failed(String)
     }
 
-    var state: State = .idle
-    var notes = ""
-    var lastChecked: Date? = UserDefaults.standard.object(forKey: "updateLastChecked") as? Date
-    @ObservationIgnored private var staged: URL?
-    @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var release: Release?
+    @Published var state: State = .idle
+    @Published var notes = ""
+    @Published var lastChecked: Date? = UserDefaults.standard.object(forKey: "updateLastChecked") as? Date
+    private var staged: URL?
+    private var timer: Timer?
+    private var release: Release?
 
     struct Release { let version: String; let dmg: URL; let sig: URL; let notes: String; let page: URL? }
 

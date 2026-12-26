@@ -6,9 +6,9 @@ import SwiftUI
 
 struct RecentCard: View {
     static let height: CGFloat = 146
+    @ObservedObject private var r = RecentsModel.shared
 
     var body: some View {
-        let r = RecentsModel.shared
         VStack(spacing: Space.s) {
             if r.actions.isEmpty { empty } else {
                 ScrollView(.horizontal, showsIndicators: false) {

@@ -7,7 +7,7 @@
 
 import AppKit
 import CoreServices
-import Observation
+import Combine
 import SwiftUI
 
 extension P {
@@ -131,22 +131,22 @@ enum PutBack {
     }
 }
 
-@MainActor @Observable
-final class RecentsModel {
+@MainActor
+final class RecentsModel: ObservableObject {
     static let shared = RecentsModel()
 
     /// Newest first.
-    private(set) var actions: [RecentAction] = []
+    @Published private(set) var actions: [RecentAction] = []
 
-    @ObservationIgnored private var stream: FSEventStreamRef?
-    @ObservationIgnored private var regular: Set<String> = []
-    @ObservationIgnored private var shuttingDown = false
-    @ObservationIgnored private var finderLeft = Date.distantPast
-    @ObservationIgnored private var mine: Set<RecentAction.Move> = []
-    @ObservationIgnored private var saveWork: DispatchWorkItem?
-    @ObservationIgnored private var busy = false
+    private var stream: FSEventStreamRef?
+    private var regular: Set<String> = []
+    private var shuttingDown = false
+    private var finderLeft = Date.distantPast
+    private var mine: Set<RecentAction.Move> = []
+    private var saveWork: DispatchWorkItem?
+    private var busy = false
     /// ⌃⌥Z pressed again before the last one finished.
-    @ObservationIgnored private var again = 0
+    private var again = 0
 
     private static var file: URL { ClipboardModel.folder.appendingPathComponent("recent.json") }
 

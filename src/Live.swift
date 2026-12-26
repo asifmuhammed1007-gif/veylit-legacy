@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 import UserNotifications
 import ApplicationServices
-import Observation
+import Combine
 
 struct LiveNotice: Identifiable, Equatable {
     let id = UUID()
@@ -37,33 +37,33 @@ struct LiveNotice: Identifiable, Equatable {
     }
 }
 
-@MainActor @Observable
-final class LiveCenter: NSObject, UNUserNotificationCenterDelegate {
+@MainActor
+final class LiveCenter: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = LiveCenter()
 
-    var notices: [LiveNotice] = []
-    var visible: LiveNotice?
-    var alarmDate: Date? = {
+    @Published var notices: [LiveNotice] = []
+    @Published var visible: LiveNotice?
+    @Published var alarmDate: Date? = {
         let value = UserDefaults.standard.double(forKey: "alarmDate")
         return value > 0 ? Date(timeIntervalSince1970: value) : nil
     }()
-    var alarmRinging = false
-    var permission = "Notifications are off until you turn them on."
-    var bridgeStatus = "Mirrors visible banners only. Needs Accessibility permission."
+    @Published var alarmRinging = false
+    @Published var permission = "Notifications are off until you turn them on."
+    @Published var bridgeStatus = "Mirrors visible banners only. Needs Accessibility permission."
     /// Ongoing activities: iPhone Live Activities macOS shows in the menu bar,
     /// and ones pushed by Shortcuts automations (veylit://activity).
-    var activities: [LiveActivity] = []
+    @Published var activities: [LiveActivity] = []
 
-    @ObservationIgnored private var visibleWork: DispatchWorkItem?
-    @ObservationIgnored private var lastEventID: String?
-    @ObservationIgnored private var lastBatteryLow = false
-    @ObservationIgnored private var lastSound = Date.distantPast
-    @ObservationIgnored private var bannerTimer: Timer?
-    @ObservationIgnored private let bannerQueue = DispatchQueue(label: "veylit.banners", qos: .utility)
-    @ObservationIgnored private var bannerBusy = false
-    @ObservationIgnored private var bannerFingerprints: [String: Date] = [:]
-    @ObservationIgnored private var lastExternalNotice = Date.distantPast
-    @ObservationIgnored private var lastPermissionRefresh = Date.distantPast
+    private var visibleWork: DispatchWorkItem?
+    private var lastEventID: String?
+    private var lastBatteryLow = false
+    private var lastSound = Date.distantPast
+    private var bannerTimer: Timer?
+    private let bannerQueue = DispatchQueue(label: "veylit.banners", qos: .utility)
+    private var bannerBusy = false
+    private var bannerFingerprints: [String: Date] = [:]
+    private var lastExternalNotice = Date.distantPast
+    private var lastPermissionRefresh = Date.distantPast
 
     private var center: UNUserNotificationCenter? {
         Bundle.main.bundleIdentifier == "app.veylit.mac" ? UNUserNotificationCenter.current() : nil

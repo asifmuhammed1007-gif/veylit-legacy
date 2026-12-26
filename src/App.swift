@@ -58,12 +58,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(t, forMode: .common)
         clock = t
 
-        if P.launchAtLogin && Bundle.main.bundleURL.path.hasPrefix("/Applications/") && SMAppService.mainApp.status == .notRegistered {
+        if P.launchAtLogin && Bundle.main.bundleURL.path.hasPrefix("/Applications/") && !LaunchAtLogin.isEnabled {
             syncLaunchAtLogin(true)
         }
         setupStatusItem()
         hotKeys.start()
-        VeylitShortcuts.updateAppShortcutParameters()
+        #if canImport(AppIntents)
+        if #available(macOS 13.0, *) {
+            VeylitShortcuts.updateAppShortcutParameters()
+        }
+        #endif
     }
 
     // A manual launch sends "open application"; show settings the first time
@@ -192,15 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func quit() { NSApp.terminate(nil) }
 
     func syncLaunchAtLogin(_ on: Bool) {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn't change Open at Login"
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
-        }
-        P.set(SMAppService.mainApp.status == .enabled, "launchAtLogin")
+        LaunchAtLogin.setEnabled(on)
+        P.set(LaunchAtLogin.isEnabled, "launchAtLogin")
     }
 }
 

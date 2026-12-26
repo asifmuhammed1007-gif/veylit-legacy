@@ -26,15 +26,26 @@ enum SpacePictures {
         guard P.spacesPictures, allowed, !busy, !Activities.shared.privacy, !LockCards.isLocked else { return nil }
         busy = true
         defer { busy = false; last = Date() }
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
-              let screen = content.displays.first(where: { $0.displayID == display }) else { return nil }
-        let me = content.applications.filter { $0.processID == getpid() }
-        let filter = SCContentFilter(display: screen, excludingApplications: me, exceptingWindows: [])
-        let config = SCStreamConfiguration()
-        config.width = 320
-        config.height = max(1, 320 * screen.height / max(1, screen.width))
-        config.showsCursor = false
-        guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) else { return nil }
-        return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+
+        #if canImport(ScreenCaptureKit)
+        if #available(macOS 14.0, *) {
+            if let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
+               let screen = content.displays.first(where: { $0.displayID == display }) {
+                let me = content.applications.filter { $0.processID == getpid() }
+                let filter = SCContentFilter(display: screen, excludingApplications: me, exceptingWindows: [])
+                let config = SCStreamConfiguration()
+                config.width = 320
+                config.height = max(1, 320 * screen.height / max(1, screen.width))
+                config.showsCursor = false
+                if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) {
+                    return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+                }
+            }
+        }
+        #endif
+
+        // macOS 12 Monterey fallback
+        guard let cgImg = CGDisplayCreateImage(display) else { return nil }
+        return NSImage(cgImage: cgImg, size: NSSize(width: cgImg.width, height: cgImg.height))
     }
 }

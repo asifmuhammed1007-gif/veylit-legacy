@@ -367,8 +367,9 @@ struct WindowDragArea: NSViewRepresentable {
 // MARK: - Window
 
 struct NoteWindowView: View {
+    @ObservedObject private var m = NotesModel.shared
+
     var body: some View {
-        let m = NotesModel.shared
         HStack(spacing: 0) {
             if m.sidebar {
                 NoteSidebar().frame(width: 190).transition(.move(edge: .leading).combined(with: .opacity))
@@ -456,8 +457,9 @@ struct NoteWindowView: View {
 }
 
 private struct NoteSidebar: View {
+    @ObservedObject private var m = NotesModel.shared
+
     var body: some View {
-        let m = NotesModel.shared
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Ink.secondary)

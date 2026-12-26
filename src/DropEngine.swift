@@ -16,7 +16,7 @@
 
 import AppKit
 import SwiftUI
-import Observation
+import Combine
 import CoreBluetooth
 import Network
 import IOBluetooth
@@ -175,8 +175,8 @@ struct DropHistoryItem: Codable, Identifiable, Equatable {
 
 // MARK: - Transfers
 
-@MainActor @Observable
-final class DropTransfer: Identifiable {
+@MainActor
+final class DropTransfer: ObservableObject, Identifiable {
     enum Phase: Equatable {
         case preparing, connecting, waiting, sending, done, declined, cancelled, failed(String)
         var finished: Bool { [.done, .declined, .cancelled].contains(self) || { if case .failed = self { return true }; return false }() }
@@ -185,31 +185,31 @@ final class DropTransfer: Identifiable {
     let id = UUID()
     let device: DropDevice
     let urls: [URL]
-    var names: [String]
-    var method: DropMethod
+    @Published var names: [String]
+    @Published var method: DropMethod
     let forcedMethod: DropMethod?
-    var phase: Phase = .preparing
-    var totalBytes: UInt64 = 0
-    var bytes: UInt64 = 0
-    var speed: Double = 0
-    var note: String?
+    @Published var phase: Phase = .preparing
+    @Published var totalBytes: UInt64 = 0
+    @Published var bytes: UInt64 = 0
+    @Published var speed: Double = 0
+    @Published var note: String?
     /// The same four digits show on the phone when it asks to accept.
-    var pin: String?
+    @Published var pin: String?
     /// Set when a send fails for a reason the person can fix on the other device.
-    var trouble: DropTrouble?
+    @Published var trouble: DropTrouble?
     /// The other device has been asked for a while without an answer.
-    var waitingLong = false
+    @Published var waitingLong = false
     /// Sending, with over a minute to go: a link would likely be quicker.
-    var slowGoing = false
-    var thumbnail: NSImage?
-    var started = Date()
-    var sendingSince: Date?
-    @ObservationIgnored var waitingSince: Date?
-    var finishedAt: Date?
-    @ObservationIgnored var task: Task<Void, Never>?
-    @ObservationIgnored var cancelAction: (() -> Void)?
-    @ObservationIgnored let counter = ProgressCounter()
-    @ObservationIgnored var lastSample: (Date, UInt64)?
+    @Published var slowGoing = false
+    @Published var thumbnail: NSImage?
+    @Published var started = Date()
+    @Published var sendingSince: Date?
+    var waitingSince: Date?
+    @Published var finishedAt: Date?
+    var task: Task<Void, Never>?
+    var cancelAction: (() -> Void)?
+    let counter = ProgressCounter()
+    var lastSample: (Date, UInt64)?
 
     init(device: DropDevice, urls: [URL], method: DropMethod, forced: DropMethod?) {
         self.device = device; self.urls = urls; self.method = method; self.forcedMethod = forced
@@ -251,44 +251,44 @@ struct DropPhoneInvite {
 
 // MARK: - Model
 
-@MainActor @Observable
-final class DropModel {
+@MainActor
+final class DropModel: ObservableObject {
     static let shared = DropModel()
 
-    var staged: [URL] = [] { didSet { if staged != oldValue { stagedBytes = staged.reduce(0) { $0 + DropModel.size(of: $1) } } } }
-    private(set) var stagedBytes: UInt64 = 0
-    var devices: [DropDevice] = []
-    var transfers: [DropTransfer] = []
-    var link: DropLinkState?
-    private(set) var phoneInvite: DropPhoneInvite?
-    var discovering = false
-    var bluetoothNote: String?
+    @Published var staged: [URL] = [] { didSet { if staged != oldValue { stagedBytes = staged.reduce(0) { $0 + DropModel.size(of: $1) } } } }
+    @Published private(set) var stagedBytes: UInt64 = 0
+    @Published var devices: [DropDevice] = []
+    @Published var transfers: [DropTransfer] = []
+    @Published var link: DropLinkState?
+    @Published private(set) var phoneInvite: DropPhoneInvite?
+    @Published var discovering = false
+    @Published var bluetoothNote: String?
     /// macOS is keeping Veylit off the local network, so no phone can be found.
-    private(set) var networkBlocked = false
-    var history: [DropHistoryItem] = []
-    var remembered: [RememberedDevice] = []
-    var peek: (title: String, detail: String, symbol: String, tint: Color)?
-    var lastError: String?
+    @Published private(set) var networkBlocked = false
+    @Published var history: [DropHistoryItem] = []
+    @Published var remembered: [RememberedDevice] = []
+    @Published var peek: (title: String, detail: String, symbol: String, tint: Color)?
+    @Published var lastError: String?
     /// The help on show in the Drop tab, if any.
-    var guide: DropTrouble?
+    @Published var guide: DropTrouble?
     /// The help is about a phone rather than a PC.
-    var guideForPhone = false
+    @Published var guideForPhone = false
     /// True once a search has run a few seconds.
-    private(set) var searchingLong = false
+    @Published private(set) var searchingLong = false
 
-    @ObservationIgnored var guidePinnedIsland = false
-    @ObservationIgnored private let lan = CDPLANDiscovery()
-    @ObservationIgnored private let beacons = CDPBeaconScanner()
-    @ObservationIgnored private let phones = QuickShareDiscovery()
-    @ObservationIgnored private let server = DropLinkServer()
-    @ObservationIgnored private var phonesInSight: [QuickShareDiscovery.Found] = []
-    @ObservationIgnored private var silentPhones = SilentPhones()
-    @ObservationIgnored private var demand = 0
-    @ObservationIgnored private var sweep: Timer?
-    @ObservationIgnored private var ticker: Timer?
-    @ObservationIgnored private var discoveryStarted = Date()
-    @ObservationIgnored lazy var identity = CDPIdentity(name: DropModel.macName)
-    @ObservationIgnored private var tempDirs: [UUID: URL] = [:]
+    var guidePinnedIsland = false
+    private let lan = CDPLANDiscovery()
+    private let beacons = CDPBeaconScanner()
+    private let phones = QuickShareDiscovery()
+    private let server = DropLinkServer()
+    private var phonesInSight: [QuickShareDiscovery.Found] = []
+    private var silentPhones = SilentPhones()
+    private var demand = 0
+    private var sweep: Timer?
+    private var ticker: Timer?
+    private var discoveryStarted = Date()
+    lazy var identity = CDPIdentity(name: DropModel.macName)
+    private var tempDirs: [UUID: URL] = [:]
 
     static var macName: String { Host.current().localizedName ?? "Mac" }
 

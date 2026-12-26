@@ -59,15 +59,15 @@ struct SettingsRoot: View {
     static var initialPane: SettingsPane = .general
     @State private var pane: SettingsPane? = SettingsRoot.initialPane
     var body: some View {
-        NavigationSplitView {
+        NavigationView {
             List(selection: $pane) {
                 Section { ForEach([SettingsPane.general, .island]) { row($0) } }
                 Section { ForEach([SettingsPane.media, .today, .devices, .drop, .clipboard, .notes]) { row($0) } }
                 Section { ForEach([SettingsPane.privacy, .lockScreen, .about]) { row($0) } }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(210)
-        } detail: {
+            .frame(minWidth: 210, idealWidth: 210, maxWidth: 260)
+
             Group {
                 switch pane ?? .general {
                 case .general: GeneralPane()
@@ -143,7 +143,7 @@ private struct GeneralPane: View {
     @AppStorage("preferredDisplay") private var display = "automatic"
     @AppStorage("alwaysVisible") private var alwaysVisible = false
     @AppStorage("haptics") private var haptics = true
-    @State private var launch = SMAppService.mainApp.status == .enabled
+    @State private var launch = LaunchAtLogin.isEnabled
     var body: some View {
         Form {
             Section {
@@ -158,7 +158,7 @@ private struct GeneralPane: View {
             }
             Section {
                 Toggle("Open Veylit at login", isOn: $launch)
-                    .onChange(of: launch) { _, value in AppDelegate.shared?.syncLaunchAtLogin(value); launch = SMAppService.mainApp.status == .enabled }
+                    .onChange(of: launch) { value in AppDelegate.shared?.syncLaunchAtLogin(value); launch = LaunchAtLogin.isEnabled }
                 Toggle("Gentle trackpad feedback", isOn: $haptics)
             }
             Section("Display") {
@@ -168,9 +168,9 @@ private struct GeneralPane: View {
                         Text(screen.localizedName).tag(String(IslandController.displayID(screen)))
                     }
                 }
-                .onChange(of: display) { _, _ in IslandController.shared?.layout() }
+                .onChange(of: display) { _ in IslandController.shared?.layout() }
                 Toggle("Stay visible over full-screen apps", isOn: $alwaysVisible)
-                    .onChange(of: alwaysVisible) { _, _ in IslandController.shared?.scheduleFullscreenCheck() }
+                    .onChange(of: alwaysVisible) { _ in IslandController.shared?.scheduleFullscreenCheck() }
             }
             Section("Keyboard") {
                 LabeledContent("Open or close the island") { Text("⌃⌥Space").monospaced() }
@@ -219,7 +219,7 @@ private struct IslandPane: View {
                 .padding(.vertical, 6)
                 Picker("Size when open", selection: $compact) { Text("Regular").tag(false); Text("Compact").tag(true) }
                     .pickerStyle(.segmented)
-                    .onChange(of: compact) { _, on in
+                    .onChange(of: compact) { on in
                         withAnimation(Motion.pick(Motion.morph)) { IslandModel.shared.compact = on }
                         IslandController.shared?.open(IslandModel.shared.tab, pinned: false)
                     }
@@ -233,12 +233,12 @@ private struct IslandPane: View {
             }
             Section("Desktops") {
                 Toggle("Show my desktops in the island", isOn: $spaces)
-                    .onChange(of: spaces) { _, on in if !on, IslandModel.shared.tab == .spaces { IslandModel.shared.tab = .media }; WindowDrag.shared.sync() }
+                    .onChange(of: spaces) { on in if !on, IslandModel.shared.tab == .spaces { IslandModel.shared.tab = .media }; WindowDrag.shared.sync() }
                 if spaces {
                     Toggle("Drag a window to the notch to take it to another desktop", isOn: $spacesDrag)
-                        .onChange(of: spacesDrag) { _, _ in WindowDrag.shared.sync() }
+                        .onChange(of: spacesDrag) { _ in WindowDrag.shared.sync() }
                     Toggle("Show a small picture of each desktop", isOn: $spacesPictures)
-                        .onChange(of: spacesPictures) { _, on in if on, !SpacePictures.allowed { SpacePictures.ask() }; SpacesModel.shared.look() }
+                        .onChange(of: spacesPictures) { on in if on, !SpacePictures.allowed { SpacePictures.ask() }; SpacesModel.shared.look() }
                     AccessibilityRow(reason: "Lets the Desktops tab change desktop.")
                     Text("While this is on, Veylit notices when you press and drag, so it can tell you're carrying a window to the notch. Off, it doesn't listen at all. Pictures need Screen Recording. They stay in memory on this Mac, and show each desktop as you last saw it.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -246,7 +246,7 @@ private struct IslandPane: View {
             }
             Section("Living light") {
                 Toggle("Let the screen react to your Mac", isOn: $light)
-                    .onChange(of: light) { _, on in if on { LivingLight.shared.prepare() } else { LivingLight.shared.finish() } }
+                    .onChange(of: light) { on in if on { LivingLight.shared.prepare() } else { LivingLight.shared.finish() } }
                 if light {
                     Toggle("Plugging in and unplugging", isOn: $lightPower)
                     Toggle("Waking and unlocking", isOn: $lightWake)
@@ -361,7 +361,7 @@ private struct TodayPane: View {
         Form {
             Section { PaneHeader(pane: .today, detail: "Your next meeting with a one-click Join, alarms, iPhone Live Activities, and alerts that matter.") }
             Section("Up Next") {
-                Toggle("Show my next meeting", isOn: $calendar).onChange(of: calendar) { _, _ in CalendarEngine.shared.refresh() }
+                Toggle("Show my next meeting", isOn: $calendar).onChange(of: calendar) { _ in CalendarEngine.shared.refresh() }
                 LabeledContent("Calendar") { Text(cal.status).foregroundStyle(.secondary).lineLimit(2) }
                 if !cal.connected {
                     Button(cal.denied ? "Open Privacy Settings…" : "Connect Calendar…") {
@@ -416,7 +416,7 @@ private struct DevicesPane: View {
         Form {
             Section { PaneHeader(pane: .devices, detail: "When AirPods or other Bluetooth devices connect, the island shows them with their battery. Click the battery in the island for all your devices.") }
             Section {
-                Toggle("Show devices when they connect", isOn: $enabled).onChange(of: enabled) { _, v in if v { BluetoothEngine.shared.start() } }
+                Toggle("Show devices when they connect", isOn: $enabled).onChange(of: enabled) { v in if v { BluetoothEngine.shared.start() } }
             }
             Section("Connected") {
                 if model.connected.isEmpty { Text("Nothing connected right now.").foregroundStyle(.secondary) }
@@ -454,14 +454,14 @@ private struct ClipboardPane: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Remember what I close and move", isOn: $undo).onChange(of: undo) { _, _ in RecentsModel.shared.sync() }
+                Toggle("Remember what I close and move", isOn: $undo).onChange(of: undo) { _ in RecentsModel.shared.sync() }
             } header: { Text("Undo") } footer: {
                 Text("⌃⌥Z reopens the last app you quit, or puts back the last file you moved, renamed or trashed in Finder. It works for your Desktop, Documents, Downloads, Pictures, Music, Movies and iCloud Drive.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 Picker("Keep for", selection: $hours) { Text("24 hours").tag(24.0); Text("7 days").tag(168.0) }
-                    .onChange(of: hours) { _, _ in RecentsModel.shared.prune(); ClipboardModel.shared.prune() }
+                    .onChange(of: hours) { _ in RecentsModel.shared.prune(); ClipboardModel.shared.prune() }
                 LabeledContent("Saved now") { Text("\(ClipboardModel.shared.items.count) copies, \(RecentsModel.shared.actions.count) to undo").foregroundStyle(.secondary) }
                 Button("Clear Everything (Keep Pinned)", role: .destructive) { ClipboardModel.shared.clear(keepPinned: true); RecentsModel.shared.clear() }
             } header: { Text("Your history") } footer: {
@@ -554,7 +554,7 @@ private struct LockPane: View {
         Form {
             Section { PaneHeader(pane: .lockScreen, detail: "See what's playing and control it without unlocking. When nothing is playing, you'll see your focus timer or alarm.") }
             Section {
-                Toggle("Show Veylit on the lock screen", isOn: $enabled).onChange(of: enabled) { _, _ in LockCards.shared.reconcile() }
+                Toggle("Show Veylit on the lock screen", isOn: $enabled).onChange(of: enabled) { _ in LockCards.shared.reconcile() }
                 Toggle("Show song titles", isOn: $titles).disabled(!enabled)
                 LabeledContent("Status") { Text(LockCards.shared.status).foregroundStyle(.secondary) }
                 Button("Preview on the desktop") { LockCards.shared.preview() }
@@ -573,8 +573,8 @@ private struct AboutPane: View {
     @AppStorage("updateAutoCheck") private var autoCheck = true
     @AppStorage("updateAutoDownload") private var autoDownload = true
     @AppStorage("shareAnonymousStats") private var shareStats = true
+    @ObservedObject private var u = Updater.shared
     var body: some View {
-        let u = Updater.shared
         VStack(spacing: 10) {
             Spacer()
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
@@ -614,8 +614,8 @@ private struct AboutPane: View {
 
 /// Update status with one clear action.
 private struct UpdateBox: View {
+    @ObservedObject private var u = Updater.shared
     var body: some View {
-        let u = Updater.shared
         HStack(spacing: 10) {
             switch u.state {
             case .checking:

@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 import IOBluetooth
 import CoreBluetooth
-import Observation
+import Combine
 
 struct BTDevice: Identifiable, Equatable {
     enum Kind: Equatable { case airpods, airpodsPro, airpodsMax, beats, headphones, speaker, keyboard, mouse, trackpad, gamepad, other }
@@ -58,12 +58,12 @@ struct BTDevice: Identifiable, Equatable {
     }
 }
 
-@MainActor @Observable
-final class DevicesModel {
+@MainActor
+final class DevicesModel: ObservableObject {
     static let shared = DevicesModel()
-    var devices: [BTDevice] = []
-    var lastConnected: BTDevice?
-    var status = "Bluetooth devices appear here when they connect."
+    @Published var devices: [BTDevice] = []
+    @Published var lastConnected: BTDevice?
+    @Published var status = "Bluetooth devices appear here when they connect."
 
     var connected: [BTDevice] { devices.filter(\.connected) }
     var connectedAudio: BTDevice? { connected.first(where: \.isAudio) }

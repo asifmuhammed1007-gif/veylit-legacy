@@ -8,7 +8,7 @@
 
 import AppKit
 import SwiftUI
-import Observation
+import Combine
 import WebKit
 import AVKit
 import QuickLookThumbnailing
@@ -92,12 +92,12 @@ enum LinkPreview: Equatable {
 // MARK: - Loading
 
 /// Pictures of links already looked at, kept in memory only, so going back to one is instant.
-@MainActor @Observable
-final class LinkShots {
+@MainActor
+final class LinkShots: ObservableObject {
     static let shared = LinkShots()
     struct Shot { var image: NSImage?; var title: String?; var by: String? }
-    private(set) var all: [String: Shot] = [:]
-    @ObservationIgnored private var order: [String] = []
+    @Published private(set) var all: [String: Shot] = [:]
+    private var order: [String] = []
 
     func put(_ key: String, _ change: (inout Shot) -> Void) {
         var s = all[key] ?? Shot(); change(&s); all[key] = s
@@ -108,19 +108,19 @@ final class LinkShots {
     func forget(_ key: String) { guard all[key] != nil else { return }; all[key] = nil; order.removeAll { $0 == key } }
 }
 
-@MainActor @Observable
-final class LinkLoader: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+@MainActor
+final class LinkLoader: NSObject, ObservableObject, WKNavigationDelegate, WKScriptMessageHandler {
     enum Stage { case waiting, loading, live, finished, failed }
-    private(set) var stage = Stage.waiting
-    private(set) var web: WKWebView?
-    var muted = true { didSet { run("v.muted=\(muted);v.volume=0.8") } }
-    @ObservationIgnored private var key = ""
-    @ObservationIgnored private var isSite = false
-    @ObservationIgnored private var limit = 0
-    @ObservationIgnored private var nudges = 0
-    @ObservationIgnored private var frame: WKFrameInfo?
-    @ObservationIgnored private var timer: DispatchWorkItem?
-    @ObservationIgnored private var lookup: Task<Void, Never>?
+    @Published private(set) var stage = Stage.waiting
+    @Published private(set) var web: WKWebView?
+    @Published var muted = true { didSet { run("v.muted=\(muted);v.volume=0.8") } }
+    private var key = ""
+    private var isSite = false
+    private var limit = 0
+    private var nudges = 0
+    private var frame: WKFrameInfo?
+    private var timer: DispatchWorkItem?
+    private var lookup: Task<Void, Never>?
 
     static let page: CGFloat = 1200          // sites are laid out this wide, then shown small
     static let briefly = 20                  // seconds a video plays by itself
@@ -284,7 +284,8 @@ private struct WebBox: NSViewRepresentable {
 
 struct LinkCard: View {
     let item: ClipItem
-    @State private var loader = LinkLoader()
+    @StateObject private var loader = LinkLoader()
+    @ObservedObject private var shots = LinkShots.shared
     @AppStorage("clipLinkPreviews") private var allowed = true
     @State private var asked = false
     @State private var failed = false
@@ -295,7 +296,7 @@ struct LinkCard: View {
     private var host: String { URL(string: item.text)?.host?.replacingOccurrences(of: "www.", with: "") ?? "Link" }
 
     var body: some View {
-        let shot = LinkShots.shared.all[item.text], visible = ClipboardModel.shared.visible
+        let shot = shots.all[item.text], visible = ClipboardModel.shared.visible
         VStack(alignment: .leading, spacing: 10) {
             stage(shot)
                 .frame(maxWidth: .infinity, maxHeight: height)
@@ -316,7 +317,7 @@ struct LinkCard: View {
         .task(id: "\(visible)\(allowed)\(Activities.shared.privacy)") {
             guard visible, !Activities.shared.privacy else { loader.stop(); return }
             guard allowed, !LinkPreview.looksPrivate(item.text), isVideo || shot?.image == nil else { return }
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(nanoseconds: 200_000_000)
             if !Task.isCancelled { start() }
         }
         .onDisappear { loader.stop() }
@@ -406,9 +407,9 @@ struct FileCard: View {
             let ask = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 435, height: 200), scale: 2, representationTypes: .thumbnail)
             if picture == nil, let t = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: ask) { picture = t.nsImage }
             guard ["mp4", "mov", "m4v"].contains(url.pathExtension.lowercased()) else { return }
-            try? await Task.sleep(for: .milliseconds(350)); guard !Task.isCancelled else { return }
+            try? await Task.sleep(nanoseconds: 350_000_000); guard !Task.isCancelled else { return }
             let p = AVPlayer(url: url); p.isMuted = true; p.preventsDisplaySleepDuringVideoPlayback = false; player = p; p.play()
-            try? await Task.sleep(for: .seconds(LinkLoader.briefly)); p.pause()
+            try? await Task.sleep(nanoseconds: UInt64(LinkLoader.briefly) * 1_000_000_000); p.pause()
         }
         .onDisappear { player?.pause(); player = nil }
     }

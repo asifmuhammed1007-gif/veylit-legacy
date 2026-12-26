@@ -19,21 +19,27 @@ STAGE_ADAPTER="$ROOT/assets/adapter"
 mkdir -p "$STAGE_ADAPTER"
 if [ ! -d "$ADAPTER/build/MediaRemoteAdapter.framework" ]; then
   ( cd "$ADAPTER" && mkdir -p build && cd build \
-    && cmake .. -DCMAKE_BUILD_TYPE=Release > /dev/null \
+    && cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 > /dev/null \
     && cmake --build . > /dev/null )
 fi
 cp "$ADAPTER/bin/mediaremote-adapter.pl" "$STAGE_ADAPTER/"
 cp -R "$ADAPTER/build/MediaRemoteAdapter.framework" "$STAGE_ADAPTER/"
 cp "$ADAPTER/build/MediaRemoteAdapterTestClient" "$STAGE_ADAPTER/"
 
-echo "==> Compiling Swift"
-for ARCH in arm64 x86_64; do
+echo "==> Compiling Swift (macOS 12.0 deployment target)"
+BUILD_ARCHS=(${=ARCHS:-arm64 x86_64})
+for ARCH in "${BUILD_ARCHS[@]}"; do
+  echo "    Compiling for $ARCH..."
   swiftc -O -swift-version 5 -module-name Veylit \
-    -target "$ARCH-apple-macosx14.0" \
+    -target "$ARCH-apple-macosx12.0" \
     -o "$BUILD/Veylit-$ARCH" "$ROOT"/src/*.swift
   strip -STx "$BUILD/Veylit-$ARCH"   # debug names only; takes about 2 MB off the download
 done
-lipo -create "$BUILD/Veylit-arm64" "$BUILD/Veylit-x86_64" -output "$APP/Contents/MacOS/Veylit"
+if [ "${#BUILD_ARCHS[@]}" -gt 1 ]; then
+  lipo -create "${BUILD_ARCHS[@]/#/$BUILD/Veylit-}" -output "$APP/Contents/MacOS/Veylit"
+else
+  cp "$BUILD/Veylit-${BUILD_ARCHS[1]}" "$APP/Contents/MacOS/Veylit"
+fi
 
 echo "==> Generating app icon"
 ICONSET="$BUILD/AppIcon.iconset"
@@ -85,19 +91,24 @@ else
 fi
 codesign -v --deep "$APP"
 
-echo "==> Building DMG"
+echo "==> Building DMG and ZIP"
 DIST="$ROOT/dist"
 STAGE="$DIST/stage"
 rm -rf "$DIST"
 mkdir -p "$STAGE"
-cp -R "$APP" "$STAGE/Veylit.app"
+cp -R "$APP" "$STAGE/Veylit Legacy.app"
 ln -sfn /Applications "$STAGE/Applications"
 cp "$ROOT/docs/GETTING-STARTED.md" "$STAGE/Getting Started.md"
-hdiutil create -ov -volname "Veylit" \
+hdiutil create -ov -volname "Veylit Legacy" \
   -srcfolder "$STAGE" \
   -format UDZO \
-  "$ROOT/Veylit.dmg"
+  "$ROOT/Veylit-Legacy.dmg"
+cp "$ROOT/Veylit-Legacy.dmg" "$ROOT/Veylit.dmg"
 rm -rf "$STAGE"
+
+echo "==> Creating ZIP artifact"
+ditto -c -k --keepParent "$APP" "$ROOT/Veylit-Legacy.zip"
+cp "$ROOT/Veylit-Legacy.zip" "$ROOT/Veylit.zip"
 
 if [[ -n "${VEYLIT_NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$ROOT/Veylit.dmg" --keychain-profile "$VEYLIT_NOTARY_PROFILE" --wait

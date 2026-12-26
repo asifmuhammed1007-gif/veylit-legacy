@@ -6,21 +6,21 @@
 import AppKit
 import CoreMediaIO
 import SwiftUI
-import Observation
+import Combine
 
-@MainActor @Observable
-final class PrivacyGuard {
+@MainActor
+final class PrivacyGuard: ObservableObject {
     static let shared = PrivacyGuard()
 
     /// Why privacy turned on automatically, or nil.
-    var reason: String?
+    @Published var reason: String?
 
-    @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var watcherPresent: (@convention(c) () -> Bool)?
-    @ObservationIgnored private var autoEnabled = false
+    private var timer: Timer?
+    private var observers: [NSObjectProtocol] = []
+    private var watcherPresent: (@convention(c) () -> Bool)?
+    private var autoEnabled = false
     /// Kept up to date from launch/quit notifications, so the 2 s check never lists every app.
-    @ObservationIgnored private var helperRunning = false
+    private var helperRunning = false
 
     // Helper apps that only run while a meeting app is sharing the screen.
     fileprivate static let shareHelpers: Set<String> = ["us.zoom.CptHost", "us.zoom.caphost", "com.cisco.webexmeetingsapp.sharing", "com.microsoft.teams2.sharing"]

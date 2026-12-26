@@ -5,16 +5,16 @@
 // re-syncs with the player every 15 s so the position can't drift.
 
 import Foundation
-import Observation
+import Combine
 
-@MainActor @Observable
-final class Ticker {
+@MainActor
+final class Ticker: ObservableObject {
     static let shared = Ticker()
-    var now = Date()
+    @Published var now = Date()
 
-    @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var users = Set<String>()
-    @ObservationIgnored private var lastResync = Date.distantPast
+    private var timer: Timer?
+    private var users = Set<String>()
+    private var lastResync = Date.distantPast
 
     func acquire(_ user: String) {
         users.insert(user)

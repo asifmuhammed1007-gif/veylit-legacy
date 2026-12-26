@@ -3,18 +3,18 @@
 // stops after two showings. What you've used is remembered only on this Mac.
 
 import AppKit
-import Observation
+import Combine
 import SwiftUI
 
 extension P { static var tips: Bool { bool("tips", true) } }
 
-@MainActor @Observable
-final class Tips {
+@MainActor
+final class Tips: ObservableObject {
     static let shared = Tips()
     struct Tip: Equatable { let id: String, symbol: String, text: String }
     static let height: CGFloat = 26
 
-    private(set) var current: Tip?
+    @Published private(set) var current: Tip?
     /// A new feature's name goes here once per release.
     static let all: [Tip] = [
         Tip(id: "swipe", symbol: "hand.draw", text: "Swipe sideways on the notch with two fingers to change song"),
@@ -56,8 +56,10 @@ final class Tips {
 }
 
 struct TipLine: View {
+    @ObservedObject private var tips = Tips.shared
+
     var body: some View {
-        if let tip = Tips.shared.current {
+        if let tip = tips.current {
             HStack(spacing: 6) {
                 Image(systemName: tip.symbol).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Ink.focus)
                 Text(tip.text).font(.system(size: 12)).foregroundStyle(Ink.secondary).lineLimit(1)

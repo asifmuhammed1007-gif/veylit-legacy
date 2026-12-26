@@ -7,9 +7,10 @@
 
 import AppKit
 import SwiftUI
+import Combine
 
-@MainActor @Observable
-final class SecondPlayer {
+@MainActor
+final class SecondPlayer: ObservableObject {
     static let shared = SecondPlayer()
 
     struct Track: Equatable {
@@ -24,12 +25,12 @@ final class SecondPlayer {
     /// A paused song stays reachable this long.
     nonisolated static let keep: TimeInterval = 20 * 60
 
-    private(set) var tracks: [String: Track] = [:]
+    @Published private(set) var tracks: [String: Track] = [:]
     /// The app macOS wouldn't let Veylit control, until it works again.
-    private(set) var blocked: String?
+    @Published private(set) var blocked: String?
 
-    @ObservationIgnored private var watching = false
-    @ObservationIgnored var isRunning: (String) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+    private var watching = false
+    var isRunning: (String) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
 
     /// The one to show under what's playing, if there is one.
     var shown: Track? {
@@ -102,8 +103,10 @@ final class SecondPlayer {
 /// The row under the main player: icon, song, play or pause, next.
 struct SecondPlayerRow: View {
     let track: SecondPlayer.Track
+    @ObservedObject private var player = SecondPlayer.shared
+
     var body: some View {
-        let player = SecondPlayer.shared, blocked = player.blocked == track.bundleID
+        let blocked = player.blocked == track.bundleID
         HStack(spacing: 10) {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: track.bundleID) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 22, height: 22).accessibilityHidden(true)

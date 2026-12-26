@@ -8,29 +8,29 @@
 
 import AppKit
 import SwiftUI
-import Observation
+import Combine
 
 final class LockStatusPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
-@MainActor @Observable
-final class LockCards {
+@MainActor
+final class LockCards: ObservableObject {
     static let shared = LockCards()
-    var status = "Shows your music on the lock screen."
+    @Published var status = "Shows your music on the lock screen."
 
     static var isLocked: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
 
-    @ObservationIgnored private var panel: LockStatusPanel?
-    @ObservationIgnored private var previewPanel: LockStatusPanel?
-    @ObservationIgnored private var previewWork: DispatchWorkItem?
-    @ObservationIgnored private var backend: LockSpace?
-    @ObservationIgnored private var failed = false
-    @ObservationIgnored private var shown = false
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    private var panel: LockStatusPanel?
+    private var previewPanel: LockStatusPanel?
+    private var previewWork: DispatchWorkItem?
+    private var backend: LockSpace?
+    private var failed = false
+    private var shown = false
+    private var observers: [NSObjectProtocol] = []
 
     func start() {
         for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
@@ -230,8 +230,9 @@ private struct StainedGlass: View {
 }
 
 private struct LockMediaCard: View {
+    @ObservedObject private var media = MediaModel.shared
+
     var body: some View {
-        let media = MediaModel.shared
         VStack(spacing: 14) {
             HStack(spacing: 14) {
                 ArtworkView(image: media.artwork, appIcon: media.appIcon, size: 58, radius: 14, badge: false)

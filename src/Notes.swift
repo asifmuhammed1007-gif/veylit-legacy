@@ -3,7 +3,7 @@
 // everything in it: anything else opens in Notes instead.
 
 import AppKit
-import Observation
+import Combine
 
 // MARK: - What a note holds
 
@@ -149,7 +149,7 @@ enum AppleNotes {
         guard !running, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Notes") else { return }
         let c = NSWorkspace.OpenConfiguration(); c.activates = false; c.hides = true; c.addsToRecentItems = false
         _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: c)
-        try? await Task.sleep(for: .seconds(1))
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
     }
 
     private static let script = """
@@ -202,29 +202,29 @@ struct NoteDoc: Codable, Identifiable, Equatable {
     var title: String { lines.lazy.map { $0.text.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? (NoteHTML.blank(lines) ? "New note" : "Picture") }
 }
 
-@MainActor @Observable
-final class NotesModel {
+@MainActor
+final class NotesModel: ObservableObject {
     static let shared = NotesModel()
     enum State: Equatable { case idle, saving, saved, refused, failed, changed, gone }
 
     /// The open note first, then any not yet in the Notes app.
-    private(set) var docs: [NoteDoc] = [NoteDoc()]
-    private(set) var state: State = .idle
-    private(set) var rows: [AppleNotes.Row] = []
-    private(set) var loading = false
-    private(set) var connected = P.bool("notesConnected", false)
-    var asked = P.bool("notesAsked", false) { didSet { P.set(asked, "notesAsked") } }
-    var search = ""
-    var sidebar = false { didSet { if sidebar { Task { await refresh() } } } }
+    @Published private(set) var docs: [NoteDoc] = [NoteDoc()]
+    @Published private(set) var state: State = .idle
+    @Published private(set) var rows: [AppleNotes.Row] = []
+    @Published private(set) var loading = false
+    @Published private(set) var connected = P.bool("notesConnected", false)
+    @Published var asked = P.bool("notesAsked", false) { didSet { P.set(asked, "notesAsked") } }
+    @Published var search = ""
+    @Published var sidebar = false { didSet { if sidebar { Task { await refresh() } } } }
     var refused: Bool { state == .refused }
 
     /// Puts the open note into the window, and reads it back out.
-    @ObservationIgnored var show: (([NoteLine], Bool) -> Void)?
-    @ObservationIgnored var take: (() -> [NoteLine]?)?
-    @ObservationIgnored private var mine = P.defaults.dictionary(forKey: "notesMine") as? [String: Int] ?? [:]
-    @ObservationIgnored private var typing: Task<Void, Never>?
-    @ObservationIgnored private var pushing = false
-    @ObservationIgnored private var opening = 0
+    var show: (([NoteLine], Bool) -> Void)?
+    var take: (() -> [NoteLine]?)?
+    private var mine = P.defaults.dictionary(forKey: "notesMine") as? [String: Int] ?? [:]
+    private var typing: Task<Void, Never>?
+    private var pushing = false
+    private var opening = 0
 
     var current: NoteDoc { docs[0] }
     /// Notes that exist only in Veylit so far.
@@ -264,8 +264,8 @@ final class NotesModel {
     /// Called on every keystroke; the work waits for a pause.
     func typed() {
         typing?.cancel()
-        typing = Task { try? await Task.sleep(for: .seconds(0.5)); guard !Task.isCancelled else { return }
-            commit(); try? await Task.sleep(for: .seconds(1.5)); guard !Task.isCancelled else { return }
+        typing = Task { try? await Task.sleep(nanoseconds: 500_000_000); guard !Task.isCancelled else { return }
+            commit(); try? await Task.sleep(nanoseconds: 1_500_000_000); guard !Task.isCancelled else { return }
             await push() }
     }
 

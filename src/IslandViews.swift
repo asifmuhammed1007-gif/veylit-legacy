@@ -11,6 +11,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct IslandRoot: View {
+    @ObservedObject private var island = IslandModel.shared
+    @ObservedObject private var media = MediaModel.shared
+    @ObservedObject private var activities = Activities.shared
+    @ObservedObject private var calendar = CalendarModel.shared
+    @ObservedObject private var system = SystemModel.shared
+
     var body: some View {
         IslandView()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -19,10 +25,10 @@ struct IslandRoot: View {
 }
 
 struct IslandView: View {
+    @ObservedObject private var model = IslandModel.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let model = IslandModel.shared
         let mode = model.displayMode
         let size = model.targetSize
         let shape = IslandShape(flare: model.flare, radius: model.cornerRadius)

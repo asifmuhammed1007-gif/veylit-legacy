@@ -2,13 +2,15 @@ import AppKit
 import SwiftUI
 import IOKit.pwr_mgt
 import QuickLookUI
+import Combine
+#if canImport(AppIntents)
 import AppIntents
-import Observation
+#endif
 
 /// Focus timer, quick note and file shelf. Lives outside the view tree, so
 /// collapsing the island never loses anything.
-@MainActor @Observable
-final class Activities: NSObject, QLPreviewPanelDataSource {
+@MainActor
+final class Activities: NSObject, ObservableObject, QLPreviewPanelDataSource {
     static let shared = Activities()
 
     /// The words of the note you last wrote. Its first line can sit in the notch as today's task.
@@ -27,16 +29,16 @@ final class Activities: NSObject, QLPreviewPanelDataSource {
     var total = UserDefaults.standard.double(forKey: "focusTotal") {
         didSet { UserDefaults.standard.set(total, forKey: "focusTotal") }
     }
-    var now = Date()
-    var files: [URL] = []
-    var shelfMessage = ""
-    var completed = false
-    var privacy = false { didSet { if privacy && !oldValue { NoteWindow.shared.hide() } } }
-    var awake = false { didSet { updateAssertion() } }
+    @Published var now = Date()
+    @Published var files: [URL] = []
+    @Published var shelfMessage = ""
+    @Published var completed = false
+    @Published var privacy = false { didSet { if privacy && !oldValue { NoteWindow.shared.hide() } } }
+    @Published var awake = false { didSet { updateAssertion() } }
 
-    @ObservationIgnored private var assertion: IOPMAssertionID = 0
-    @ObservationIgnored private var previewURL: URL?
-    @ObservationIgnored private var shelfTouched = Date()
+    private var assertion: IOPMAssertionID = 0
+    private var previewURL: URL?
+    private var shelfTouched = Date()
 
     var remaining: TimeInterval { paused > 0 ? paused : max(0, end - now.timeIntervalSince1970) }
     var running: Bool { end > now.timeIntervalSince1970 && paused == 0 }
@@ -148,6 +150,8 @@ final class Activities: NSObject, QLPreviewPanelDataSource {
 
 // MARK: - App Intents (Shortcuts; Siri where the build includes metadata)
 
+#if canImport(AppIntents)
+@available(macOS 13.0, *)
 struct StartVeylitTimer: AppIntent {
     static var title: LocalizedStringResource = "Start Focus Timer"
     static var description = IntentDescription("Start a 25-minute focus session in Veylit.")
@@ -156,11 +160,15 @@ struct StartVeylitTimer: AppIntent {
         Activities.shared.start(); IslandController.shared?.open(.focus); return .result()
     }
 }
+
+@available(macOS 13.0, *)
 struct ShowVeylitShelf: AppIntent {
     static var title: LocalizedStringResource = "Show Drop Shelf"
     static var openAppWhenRun = true
     @MainActor func perform() async throws -> some IntentResult { IslandController.shared?.open(.shelf); return .result() }
 }
+
+@available(macOS 13.0, *)
 struct CaptureVeylitNote: AppIntent {
     static var title: LocalizedStringResource = "Capture Note"
     static var openAppWhenRun = true
@@ -169,6 +177,8 @@ struct CaptureVeylitNote: AppIntent {
         NotesModel.shared.add(text); return .result()
     }
 }
+
+@available(macOS 13.0, *)
 struct VeylitShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartVeylitTimer(), phrases: ["Start a timer in \(.applicationName)"], shortTitle: "Focus Timer", systemImageName: "timer")
@@ -176,3 +186,4 @@ struct VeylitShortcuts: AppShortcutsProvider {
         AppShortcut(intent: CaptureVeylitNote(), phrases: ["Take a note in \(.applicationName)"], shortTitle: "Capture Note", systemImageName: "note.text")
     }
 }
+#endif
